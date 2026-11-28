@@ -12,3 +12,5 @@ data.scn*/
 *.log.tmp
 *.idx.tmp
 .DS_Store
+build/
+*.egg-info/
