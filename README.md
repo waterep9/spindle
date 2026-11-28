@@ -41,7 +41,7 @@
 | 位点管理 | 批量事务提交、只允许前进、代际 fencing、管理端 reset（写审计） |
 | 保留策略 | 按时间 / 容量删除整段；活动段永不删除 |
 | 日志压缩 | 压缩型主题按 key 保留最后一条（含墓碑），保留原始 offset |
-| 完整性巡检 | 重扫所有段、比对 `valid_end`，报告损坏段 |
+| 完整性巡检 | 重扫所有段、比对 `valid_end`；损坏区间读到即停，拒绝静默跳过 |
 | 可观测性 | Prometheus 文本指标、请求级日志（request-id / 耗时）、`/healthz` `/readyz` |
 | 审计 | 主题增删改、位点 reset、维护任务，记录 actor 与明细 |
 | 控制台 | 单文件原生 JS：概览 / 主题与分区 / 写入 / 读取 / 消费组 / 审计 / 指标 |
@@ -376,7 +376,7 @@ curl -s localhost:8080/metrics | head
 ### 9.1 单元 / 集成测试
 
 ```bash
-.venv/Scripts/python -m pytest -q      # 119 passed
+.venv/Scripts/python -m pytest -q      # 120 passed
 .venv/Scripts/python -m pyflakes spindle tests scripts
 ```
 
@@ -504,7 +504,7 @@ spindle/
 │   │   └── metrics.py       # 计数器/直方图/令牌桶
 │   ├── api/                 # schemas + 路由
 │   └── web/index.html       # 单文件控制台
-├── tests/                   # 119 个用例
+├── tests/                   # 120 个用例
 ├── scripts/                 # demo_data / scenarios / loadtest
 ├── docs/API.md
 ├── ARCHITECTURE.md
