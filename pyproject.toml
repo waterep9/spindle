@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "spindle"
+version = "0.1.0"
+description = "Spindle —— 轻量分区事件流平台（日志存储、消费组协调、位点管理、保留与压缩）"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi==0.115.6",
+    "uvicorn[standard]==0.34.0",
+    "pydantic==2.10.4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==8.3.4", "httpx==0.28.1", "pyflakes==3.2.0", "pyyaml==6.0.2"]
+
+[tool.setuptools.packages.find]
+include = ["spindle*"]
+
+[tool.setuptools.package-data]
+"spindle.web" = ["*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]
