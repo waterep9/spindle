@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Spindle · 事件流控制台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Cpath d='M9 22V10h3l4 7 4-7h3v12h-3v-6l-4 6-4-6v6z' fill='%23fff'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --surface-2: #f0f2f5;
+    --border: #e2e5ea;
+    --border-strong: #cfd4dc;
+    --text: #1b2430;
+    --muted: #64748b;
+    --accent: #0f766e;
+    --accent-soft: #e6f4f2;
+    --warn: #b45309;
+    --danger: #b42318;
+    --ok: #15803d;
+    --mono: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+    --radius: 10px;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 8px 24px -16px rgba(16, 24, 40, .25);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+  header {
+    display: flex; align-items: center; gap: 16px;
+    padding: 14px 24px; background: var(--surface); border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .2px; }
+  .mark {
+    width: 28px; height: 28px; border-radius: 8px; background: var(--accent); color: #fff;
+    display: grid; place-items: center; font-size: 15px; font-weight: 800;
+  }
+  .brand small { display: block; font-weight: 400; color: var(--muted); font-size: 11.5px; letter-spacing: 0; }
+  nav { display: flex; gap: 4px; margin-left: 12px; flex-wrap: wrap; }
+  nav button {
+    border: 1px solid transparent; background: transparent; color: var(--muted);
+    padding: 7px 12px; border-radius: 8px; cursor: pointer; font-size: 13px;
+  }
+  nav button:hover { background: var(--surface-2); color: var(--text); }
+  nav button.active { background: var(--accent-soft); color: var(--accent); border-color: #c8e6e2; font-weight: 600; }
+  .spacer { flex: 1; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+    background: var(--surface-2); color: var(--muted); font-size: 12px; border: 1px solid var(--border);
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--ok); }
+  .dot.bad { background: var(--danger); }
+  main { padding: 20px 24px 48px; max-width: 1320px; margin: 0 auto; }
+  section { display: none; }
+  section.active { display: block; }
+  .grid { display: grid; gap: 14px; }
+  .cards { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px 16px; box-shadow: var(--shadow);
+  }
+  .card .label { color: var(--muted); font-size: 12px; }
+  .card .value { font: 600 24px/1.2 var(--mono); margin-top: 6px; }
+  .card .hint { color: var(--muted); font-size: 11.5px; margin-top: 4px; }
+  h2 { font-size: 15px; margin: 22px 0 10px; }
+  h2:first-child { margin-top: 4px; }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+  .panel .head { padding: 11px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; }
+  .panel .head h3 { margin: 0; font-size: 13px; font-weight: 600; }
+  .panel .body { padding: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; background: #fbfbfc; font-size: 12px; }
+  tr:last-child td { border-bottom: none; }
+  td.mono, .mono { font-family: var(--mono); }
+  .empty { color: var(--muted); padding: 18px; text-align: center; font-size: 12.5px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
+  input, select, textarea {
+    font: inherit; font-size: 13px; padding: 7px 9px; border: 1px solid var(--border-strong);
+    border-radius: 8px; background: #fff; color: var(--text); min-width: 90px;
+  }
+  input:focus, select:focus, textarea:focus { outline: 2px solid #b7ded9; border-color: var(--accent); }
+  textarea { font-family: var(--mono); font-size: 12.5px; min-height: 68px; width: 100%; resize: vertical; }
+  button.primary, button.ghost, button.danger {
+    font: inherit; font-size: 13px; padding: 7px 13px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--border-strong); background: #fff; color: var(--text);
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover { background: #0c5f59; }
+  button.ghost:hover { background: var(--surface-2); }
+  button.danger { color: var(--danger); border-color: #f0c8c3; }
+  button.danger:hover { background: #fdf1f0; }
+  button[disabled] { opacity: .5; cursor: not-allowed; }
+  .tag { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); }
+  .tag.ok { color: var(--ok); background: #eefaf1; border-color: #cbead6; }
+  .tag.warn { color: var(--warn); background: #fff7ed; border-color: #fadfc0; }
+  .tag.bad { color: var(--danger); background: #fdf1f0; border-color: #f0c8c3; }
+  pre {
+    margin: 0; padding: 12px; background: #0f172a; color: #d7e0ea; border-radius: 8px;
+    font-family: var(--mono); font-size: 12px; overflow: auto; max-height: 460px; line-height: 1.55;
+  }
+  .split { display: grid; grid-template-columns: 1fr 360px; gap: 14px; }
+  @media (max-width: 1000px) { .split { grid-template-columns: 1fr; } }
+  .toast {
+    position: fixed; right: 20px; bottom: 20px; background: #12312e; color: #e9f5f3;
+    padding: 10px 14px; border-radius: 8px; font-size: 12.5px; box-shadow: var(--shadow);
+    opacity: 0; transform: translateY(8px); transition: all .18s ease; pointer-events: none; max-width: 420px;
+  }
+  .toast.show { opacity: 1; transform: none; }
+  .toast.err { background: #3f1210; color: #ffe4e0; }
+  .kv { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; font-size: 12.5px; }
+  .kv span:nth-child(odd) { color: var(--muted); }
+  .scroll { overflow: auto; max-height: 420px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="mark">S</div>
+    <div>Spindle<small>分区事件流 · 消费组 · 位点管理</small></div>
+  </div>
+  <nav id="nav">
+    <button data-tab="overview" class="active">概览</button>
+    <button data-tab="topics">主题</button>
+    <button data-tab="produce">写入</button>
+    <button data-tab="consume">读取</button>
+    <button data-tab="groups">消费组</button>
+    <button data-tab="audit">审计</button>
+    <button data-tab="metrics">指标</button>
+  </nav>
+  <div class="spacer"></div>
+  <span class="pill" id="health"><span class="dot"></span><span>检查中…</span></span>
+  <button class="ghost" id="refresh">刷新</button>
+</header>
+
+<main>
+  <section id="tab-overview" class="active">
+    <div class="grid cards" id="stat-cards"></div>
+    <h2>主题</h2>
+    <div class="panel"><div class="scroll"><table id="overview-topics"></table></div></div>
+    <h2>消费组</h2>
+    <div class="panel"><div class="scroll"><table id="overview-groups"></table></div></div>
+    <h2>最近审计</h2>
+    <div class="panel"><div class="scroll"><table id="overview-audit"></table></div></div>
+  </section>
+
+  <section id="tab-topics">
+    <div class="split">
+      <div>
+        <div class="panel">
+          <div class="head"><h3>主题列表</h3><div class="spacer"></div>
+            <button class="ghost" onclick="loadTopics()">刷新</button></div>
+          <div class="scroll"><table id="topic-table"></table></div>
+        </div>
+        <h2>分区明细</h2>
+        <div class="panel"><div class="scroll"><table id="partition-table"></table></div></div>
+      </div>
+      <div>
+        <div class="panel">
+          <div class="head"><h3>新建主题</h3></div>
+          <div class="body">
+            <div class="grid" style="gap:10px">
+              <div><label>名称</label><input id="t-name" placeholder="orders.events" /></div>
+              <div><label>分区数</label><input id="t-partitions" type="number" value="3" min="1" max="512" /></div>
+              <div><label>清理策略</label>
+                <select id="t-policy"><option value="delete">delete（按时间/容量删段）</option><option value="compact">compact（按 key 压缩）</option></select>
+              </div>
+              <div><label>保留时长（毫秒）</label><input id="t-retention" type="number" value="604800000" /></div>
+              <div><label>保留容量（字节）</label><input id="t-bytes" type="number" value="1073741824" /></div>
+              <div><label>写入配额（字节/秒，0 不限）</label><input id="t-quota" type="number" value="0" /></div>
+              <button class="primary" id="create-topic">创建</button>
+            </div>
+          </div>
+        </div>
+        <h2>维护</h2>
+        <div class="panel"><div class="body">
+          <div class="row">
+            <button class="ghost" id="run-retention">执行保留期回收</button>
+            <button class="ghost" id="run-compact">执行段压缩</button>
+          </div>
+          <p class="empty" id="maintenance-out" style="text-align:left;padding:10px 0 0"></p>
+        </div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-produce">
+    <div class="split">
+      <div class="panel"><div class="body">
+        <div class="row">
+          <div style="flex:1"><label>主题</label><select id="p-topic"></select></div>
+          <div><label>分区（留空按 key 哈希）</label><input id="p-partition" type="number" placeholder="auto" style="width:120px" /></div>
+          <div><label>条数</label><input id="p-count" type="number" value="1" min="1" style="width:80px" /></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <div style="flex:1"><label>key（可选）</label><input id="p-key" placeholder="user-42" /></div>
+          <div><label>幂等生产者 ID</label><input id="p-producer" placeholder="可选" style="width:150px" /></div>
+          <div><label>epoch</label><input id="p-epoch" type="number" value="0" style="width:80px" /></div>
+          <div><label>起始 sequence</label><input id="p-seq" type="number" placeholder="可选" style="width:110px" /></div>
+        </div>
+        <div style="margin-top:10px"><label>消息体</label><textarea id="p-value">{"order_id":"A-1001","amount":128.5}</textarea></div>
+        <div class="row" style="margin-top:10px">
+          <button class="primary" id="send">写入</button>
+          <span class="tag" id="produce-summary">等待发送</span>
+        </div>
+      </div></div>
+      <div class="panel"><div class="head"><h3>响应</h3></div><div class="body"><pre id="produce-out">—</pre></div></div>
+    </div>
+  </section>
+
+  <section id="tab-consume">
+    <div class="split">
+      <div class="panel"><div class="body">
+        <div class="row">
+          <div style="flex:1"><label>主题</label><select id="c-topic"></select></div>
+          <div><label>分区</label><select id="c-partition"></select></div>
+          <div><label>起始 offset</label><input id="c-offset" type="number" value="0" style="width:120px" /></div>
+          <div><label>最大条数</label><input id="c-max" type="number" value="50" style="width:100px" /></div>
+          <div><label>长轮询等待 (ms)</label><input id="c-wait" type="number" value="0" style="width:130px" /></div>
+          <button class="primary" id="pull">拉取</button>
+        </div>
+        <p class="empty" id="fetch-summary" style="text-align:left;padding:10px 0 0">尚未拉取</p>
+      </div></div>
+      <div class="panel"><div class="head"><h3>分区状态</h3></div><div class="body"><div class="kv" id="partition-kv"><span>—</span><span></span></div></div></div>
+    </div>
+    <div class="panel" style="margin-top:14px"><div class="scroll"><table id="record-table"></table></div></div>
+  </section>
+
+  <section id="tab-groups">
+    <div class="split">
+      <div class="panel"><div class="body">
+        <div class="row">
+          <div><label>消费组</label><input id="g-group" value="billing-worker" /></div>
+          <div style="flex:1"><label>主题</label><select id="g-topic"></select></div>
+          <div><label>成员 ID</label><input id="g-member" value="m-1" /></div>
+          <button class="primary" id="g-join">加入</button>
+          <button class="ghost" id="g-heartbeat">心跳</button>
+          <button class="ghost" id="g-leave">离开</button>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <div><label>提交分区</label><input id="g-partition" type="number" value="0" style="width:100px" /></div>
+          <div><label>提交位点</label><input id="g-offset" type="number" value="0" style="width:110px" /></div>
+          <button class="ghost" id="g-commit">提交位点</button>
+          <button class="ghost" id="g-reset">重置到最早</button>
+        </div>
+        <pre id="group-out" style="margin-top:12px">—</pre>
+      </div></div>
+      <div class="panel"><div class="head"><h3>组状态</h3><div class="spacer"></div><button class="ghost" onclick="loadGroups()">刷新</button></div>
+        <div class="body"><div class="kv" id="group-kv"><span>—</span><span></span></div></div></div>
+    </div>
+    <h2>滞后（lag）</h2>
+    <div class="panel"><div class="scroll"><table id="lag-table"></table></div></div>
+  </section>
+
+  <section id="tab-audit">
+    <div class="panel">
+      <div class="head"><h3>审计日志</h3><div class="spacer"></div>
+        <select id="a-action">
+          <option value="">全部动作</option>
+          <option value="topic.create">topic.create</option>
+          <option value="topic.update">topic.update</option>
+          <option value="topic.delete">topic.delete</option>
+          <option value="group.offset_reset">group.offset_reset</option>
+          <option value="group.delete">group.delete</option>
+          <option value="maintenance.run">maintenance.run</option>
+        </select>
+        <button class="ghost" onclick="loadAudit()">刷新</button>
+      </div>
+      <div class="scroll"><table id="audit-table"></table></div>
+    </div>
+  </section>
+
+  <section id="tab-metrics">
+    <div class="split">
+      <div class="panel"><div class="head"><h3>Prometheus 文本</h3><div class="spacer"></div><button class="ghost" onclick="loadMetrics()">刷新</button></div>
+        <div class="body"><pre id="metrics-text">—</pre></div></div>
+      <div class="panel"><div class="head"><h3>延迟分位</h3></div><div class="body"><table id="latency-table"></table></div></div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const fmtBytes = (n) => {
+  if (n === null || n === undefined) return "—";
+  const units = ["B", "KiB", "MiB", "GiB", "TiB"];
+  let i = 0, v = Number(n);
+  while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+  return `${v >= 10 || i === 0 ? v.toFixed(0) : v.toFixed(1)} ${units[i]}`;
+};
+const fmtTime = (ms) => ms ? new Date(ms).toLocaleString("zh-CN", { hour12: false }) : "—";
+const fmtDuration = (ms) => {
+  const sec = Math.round(Number(ms) / 1000);
+  if (sec >= 86400) return `${Math.round(sec / 86400)}d`;
+  if (sec >= 3600) return `${Math.round(sec / 3600)}h`;
+  if (sec >= 60) return `${Math.round(sec / 60)}m`;
+  return `${sec}s`;
+};
+const esc = (s) => String(s === null || s === undefined ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+let toastTimer = null;
+function toast(message, isError = false) {
+  const node = $("toast");
+  node.textContent = message;
+  node.className = "toast show" + (isError ? " err" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { node.className = "toast"; }, 3200);
+}
+
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    ...options,
+    headers: { "Content-Type": "application/json", "X-Actor": "console", ...(options.headers || {}) },
+  });
+  const text = await response.text();
+  let body = null;
+  try { body = text ? JSON.parse(text) : null; } catch { body = text; }
+  if (!response.ok) {
+    const message = body && body.error ? `${body.error.code}: ${body.error.message}` : `HTTP ${response.status}`;
+    throw new Error(message);
+  }
+  return body;
+}
+
+function fillTable(table, headers, rows, emptyText) {
+  if (!rows.length) {
+    table.innerHTML = `<tr><td class="empty" colspan="${headers.length}">${emptyText}</td></tr>`;
+    return;
+  }
+  table.innerHTML =
+    `<thead><tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead>` +
+    `<tbody>${rows.map((row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join("")}</tr>`).join("")}</tbody>`;
+}
+
+// ---------------------------------------------------------------- 概览
+async function loadOverview() {
+  const data = await api("/admin/overview");
+  const cards = [
+    ["主题", data.counts.topics, `${data.topics.reduce((n, t) => n + t.partitions, 0)} 个分区 · 段文件落本地盘`],
+    ["记录（近似）", data.approx_records.toLocaleString(), "按分区位点区间估算"],
+    ["日志体积", fmtBytes(data.log_bytes), "含全部段文件与索引"],
+    ["消费滞后", data.total_lag.toLocaleString(), `${data.counts.groups} 个消费组 / ${data.counts.members} 个成员`],
+  ];
+  $("stat-cards").innerHTML = cards.map(([label, value, hint]) =>
+    `<div class="card"><div class="label">${label}</div><div class="value">${value}</div><div class="hint">${hint}</div></div>`).join("");
+
+  fillTable($("overview-topics"),
+    ["主题", "分区", "策略", "保留 / 容量", "最早位点", "末尾位点"],
+    data.topics.map((t) => [
+      `<strong>${esc(t.name)}</strong>`,
+      t.partitions,
+      `<span class="tag ${t.cleanup_policy === "compact" ? "warn" : ""}">${t.cleanup_policy}</span>`,
+      `${fmtDuration(t.retention_ms)} / ${fmtBytes(t.retention_bytes)}`,
+      fmtBytes(t.size_bytes),
+      `<span class="mono">${t.earliest_offsets.join(" / ")}</span>`,
+      `<span class="mono">${t.latest_offsets.join(" / ")}</span>`,
+    ]), "还没有主题，去「主题」页创建");
+
+  fillTable($("overview-groups"),
+    ["消费组", "主题", "代际", "成员", "总滞后"],
+    data.groups.map((g) => [
+      `<strong>${esc(g.group)}</strong>`, esc(g.topic),
+      `<span class="mono">${g.generation}</span>`, g.members,
+      g.total_lag ? `<span class="tag warn">${g.total_lag}</span>` : `<span class="tag ok">0</span>`,
+    ]), "还没有消费组");
+
+  fillTable($("overview-audit"),
+    ["时间", "操作者", "动作", "对象", "详情"],
+    data.audit.map((e) => [
+      fmtTime(e.ts), esc(e.actor), `<span class="mono">${esc(e.action)}</span>`, esc(e.target),
+      `<span class="mono" style="font-size:11.5px;color:var(--muted)">${esc(JSON.stringify(e.detail))}</span>`,
+    ]), "暂无审计记录");
+}
+
+// ---------------------------------------------------------------- 主题
+let topicCache = [];
+async function loadTopics() {
+  const data = await api("/admin/topics");
+  topicCache = data.topics;
+  fillTable($("topic-table"),
+    ["主题", "分区", "策略", "容量", "记录", "", ""],
+    data.topics.map((t) => [
+      `<strong>${esc(t.name)}</strong><div style="color:var(--muted);font-size:11.5px">${fmtTime(t.created_at)}</div>`,
+      t.partitions,
+      `<span class="tag ${t.cleanup_policy === "compact" ? "warn" : ""}">${t.cleanup_policy}</span>`,
+      fmtBytes(t.size_bytes), t.approx_records,
+      `<button class="ghost" onclick="showPartitions('${esc(t.name)}')">分区</button>`,
+      `<button class="danger" onclick="deleteTopic('${esc(t.name)}')">删除</button>`,
+    ]), "还没有主题");
+  syncTopicSelects();
+  if (data.topics.length && !$("partition-table").innerHTML.trim()) {
+    showPartitions(data.topics[0].name).catch(() => {});
+  }
+}
+
+function syncTopicSelects() {
+  const options = topicCache.map((t) => `<option value="${esc(t.name)}">${esc(t.name)} · ${t.partitions}p</option>`).join("");
+  ["p-topic", "c-topic", "g-topic"].forEach((id) => {
+    const node = $(id);
+    const previous = node.value;
+    node.innerHTML = options || `<option value="">（无主题）</option>`;
+    if (previous && topicCache.some((t) => t.name === previous)) node.value = previous;
+  });
+  syncPartitionSelect();
+}
+
+function syncPartitionSelect() {
+  const topic = topicCache.find((t) => t.name === $("c-topic").value);
+  const count = topic ? topic.partitions : 1;
+  $("c-partition").innerHTML = Array.from({ length: count }, (_, i) => `<option value="${i}">${i}</option>`).join("");
+}
+
+async function showPartitions(name) {
+  const detail = await api(`/admin/topics/${encodeURIComponent(name)}`);
+  const rows = [];
+  for (const p of detail.partitions_detail) {
+    for (const [idx, seg] of p.segments.entries()) {
+      rows.push([
+        idx === 0 ? `<strong>${esc(name)}</strong> / ${p.partition}` : "",
+        `<span class="mono">${seg.base_offset}</span>`,
+        seg.records,
+        fmtBytes(seg.bytes),
+        `<span class="mono">${seg.first_offset}–${seg.last_offset}</span>`,
+        `${fmtTime(seg.first_ts)}`,
+        `<span class="tag ${seg.closed ? "" : "ok"}">${seg.closed ? "已封闭" : "活动段"}</span>`,
+      ]);
+    }
+  }
+  fillTable($("partition-table"),
+    ["主题 / 分区", "段起始位点", "记录数", "大小", "位点区间", "写入时间", "状态"],
+    rows, "选择主题后查看分区明细");
+  toast(`已加载 ${name} 的分区`);
+}
+
+async function deleteTopic(name) {
+  if (!confirm(`删除主题 ${name}？所有段文件与位点都会被清理。`)) return;
+  await api(`/admin/topics/${encodeURIComponent(name)}`, { method: "DELETE" });
+  toast(`已删除 ${name}`);
+  await loadTopics(); await loadOverview();
+}
+
+$("create-topic").onclick = async () => {
+  try {
+    await api("/admin/topics", {
+      method: "POST",
+      body: JSON.stringify({
+        name: $("t-name").value.trim(),
+        partitions: Number($("t-partitions").value),
+        cleanup_policy: $("t-policy").value,
+        retention_ms: Number($("t-retention").value),
+        retention_bytes: Number($("t-bytes").value),
+        quota_bytes_per_sec: Number($("t-quota").value),
+      }),
+    });
+    $("t-name").value = "";
+    toast("主题已创建");
+    await loadTopics(); await loadOverview();
+  } catch (error) { toast(error.message, true); }
+};
+
+$("run-retention").onclick = async () => {
+  try {
+    const result = await api("/admin/maintenance", { method: "POST" });
+    $("maintenance-out").textContent = `回收段：${result.deleted_segments} 个，耗时 ${result.elapsed_ms} ms`;
+    await loadTopics(); await loadOverview();
+  } catch (error) { toast(error.message, true); }
+};
+
+$("run-compact").onclick = async () => {
+  try {
+    const result = await api("/admin/maintenance?compact=true", { method: "POST" });
+    $("maintenance-out").textContent = result.compacted.length
+      ? `压缩：${result.compacted.map((c) => `${c.topic}/${c.partition} ${c.records_in}→${c.records_out}`).join("；")}`
+      : "没有可压缩的封闭段";
+    await loadTopics();
+  } catch (error) { toast(error.message, true); }
+};
+
+// ---------------------------------------------------------------- 写入
+$("send").onclick = async () => {
+  const topic = $("p-topic").value;
+  if (!topic) return toast("请先创建主题", true);
+  const count = Math.max(1, Number($("p-count").value) || 1);
+  const producerId = $("p-producer").value.trim();
+  const seqStart = $("p-seq").value === "" ? null : Number($("p-seq").value);
+  const partition = $("p-partition").value === "" ? null : Number($("p-partition").value);
+  const body = { records: [] };
+  for (let i = 0; i < count; i++) {
+    const record = {
+      key: $("p-key").value.trim() || null,
+      value: $("p-value").value + (count > 1 ? ` #${i}` : ""),
+    };
+    if (partition !== null) record.partition = partition;
+    if (seqStart !== null) record.sequence = seqStart + i;
+    body.records.push(record);
+  }
+  if (producerId) { body.producer_id = producerId; body.epoch = Number($("p-epoch").value) || 0; }
+  try {
+    const result = await api(`/topics/${encodeURIComponent(topic)}/records`, { method: "POST", body: JSON.stringify(body) });
+    $("produce-out").textContent = JSON.stringify(result, null, 2);
+    $("produce-summary").textContent = `写入 ${result.records} 条 / ${result.bytes} 字节 / 去重 ${result.duplicates}`;
+    $("produce-summary").className = "tag ok";
+    if (seqStart !== null) $("p-seq").value = seqStart + count;
+  } catch (error) {
+    $("produce-out").textContent = error.message;
+    $("produce-summary").textContent = error.message;
+    $("produce-summary").className = "tag bad";
+  }
+};
+
+// ---------------------------------------------------------------- 读取
+$("c-topic").onchange = syncPartitionSelect;
+
+$("pull").onclick = async () => {
+  const topic = $("c-topic").value;
+  if (!topic) return toast("请先创建主题", true);
+  const partition = Number($("c-partition").value);
+  const params = new URLSearchParams({
+    offset: $("c-offset").value || "0",
+    max_records: $("c-max").value || "50",
+    wait_ms: $("c-wait").value || "0",
+  });
+  try {
+    const [body, state] = await Promise.all([
+      api(`/topics/${encodeURIComponent(topic)}/partitions/${partition}/records?${params}`),
+      api(`/topics/${encodeURIComponent(topic)}/partitions/${partition}`),
+    ]);
+    $("fetch-summary").textContent =
+      `返回 ${body.records.length} 条 · next_offset=${body.next_offset} · 水位 ${body.high_watermark} · ` +
+      `${body.waited ? "长轮询命中" : "立即返回"} · ${body.elapsed_ms}ms`;
+    $("partition-kv").innerHTML = [
+      ["分区", state.partition], ["最早位点", state.first_offset], ["末尾位点", state.next_offset],
+      ["占用", fmtBytes(state.size_bytes)], ["段数", state.segments.length],
+      ["活动段记录", state.segments[state.segments.length - 1].records],
+    ].map(([k, v]) => `<span>${k}</span><span class="mono">${v}</span>`).join("");
+    fillTable($("record-table"),
+      ["offset", "时间", "key", "value", "headers", "字节"],
+      body.records.map((r) => [
+        `<span class="mono">${r.offset}</span>`,
+        fmtTime(r.timestamp_ms),
+        r.key === null ? `<span class="tag">null</span>` : `<span class="mono">${esc(r.key)}</span>`,
+        r.value_encoding === "tombstone" ? `<span class="tag bad">墓碑</span>`
+          : `<span class="mono" style="white-space:pre-wrap;word-break:break-all;display:block;max-width:560px">${esc(r.value).slice(0, 260)}</span>`,
+        Object.entries(r.headers).map(([k, v]) => `<span class="tag">${esc(k)}=${esc(v)}</span>`).join(" ") || "—",
+        r.size,
+      ]), "该位点之后没有记录");
+    $("c-offset").value = body.next_offset;
+  } catch (error) { toast(error.message, true); }
+};
+
+// ---------------------------------------------------------------- 消费组
+$("g-join").onclick = async () => {
+  try {
+    const body = await api(`/groups/${encodeURIComponent($("g-group").value)}/join`, {
+      method: "POST",
+      body: JSON.stringify({
+        topic: $("g-topic").value,
+        member_id: $("g-member").value,
+        client_id: "console",
+      }),
+    });
+    $("group-out").textContent = JSON.stringify(body, null, 2);
+    toast(`加入成功，代际 ${body.generation}`);
+    await loadGroups();
+  } catch (error) { toast(error.message, true); }
+};
+
+$("g-heartbeat").onclick = async () => {
+  try {
+    const detail = await api(`/groups/${encodeURIComponent($("g-group").value)}`);
+    const body = await api(`/groups/${encodeURIComponent($("g-group").value)}/heartbeat`, {
+      method: "POST",
+      body: JSON.stringify({ member_id: $("g-member").value, generation: detail.generation }),
+    });
+    $("group-out").textContent = JSON.stringify(body, null, 2);
+    toast("心跳已发送");
+  } catch (error) { toast(error.message, true); }
+};
+
+$("g-leave").onclick = async () => {
+  try {
+    const body = await api(`/groups/${encodeURIComponent($("g-group").value)}/leave`, {
+      method: "POST", body: JSON.stringify({ member_id: $("g-member").value }),
+    });
+    $("group-out").textContent = JSON.stringify(body, null, 2);
+    toast("已离开消费组");
+    await loadGroups();
+  } catch (error) { toast(error.message, true); }
+};
+
+$("g-commit").onclick = async () => {
+  try {
+    const detail = await api(`/groups/${encodeURIComponent($("g-group").value)}`);
+    const body = await api(`/groups/${encodeURIComponent($("g-group").value)}/offsets`, {
+      method: "POST",
+      body: JSON.stringify({
+        member_id: $("g-member").value,
+        generation: detail.generation,
+        offsets: [{ partition: Number($("g-partition").value), offset: Number($("g-offset").value) }],
+      }),
+    });
+    $("group-out").textContent = JSON.stringify(body, null, 2);
+    toast("位点已提交");
+    await loadGroups();
+  } catch (error) { toast(error.message, true); }
+};
+
+$("g-reset").onclick = async () => {
+  try {
+    const body = await api(`/admin/groups/${encodeURIComponent($("g-group").value)}/reset-offsets`, {
+      method: "POST", body: JSON.stringify({ target: "earliest" }),
+    });
+    $("group-out").textContent = JSON.stringify(body, null, 2);
+    toast("已重置到最早位点");
+    await loadGroups();
+  } catch (error) { toast(error.message, true); }
+};
+
+async function loadGroups() {
+  const group = $("g-group").value.trim();
+  try {
+    const detail = await api(`/groups/${encodeURIComponent(group)}`);
+    $("group-kv").innerHTML = [
+      ["主题", detail.topic], ["代际", detail.generation], ["成员", detail.members.length],
+      ["总滞后", detail.total_lag],
+    ].map(([k, v]) => `<span>${k}</span><span class="mono">${v}</span>`).join("");
+    if ([...$("g-topic").options].some((o) => o.value === detail.topic)) $("g-topic").value = detail.topic;
+    if (detail.members.length && !detail.members.some((m) => m.member_id === $("g-member").value)) {
+      $("g-member").value = detail.members[0].member_id;
+    }
+    fillTable($("lag-table"),
+      ["分区", "已提交", "末尾位点", "最早位点", "滞后"],
+      detail.partitions.map((p) => [
+        `<span class="mono">${p.partition}</span>`,
+        p.committed === null ? `<span class="tag">未提交</span>` : `<span class="mono">${p.committed}</span>`,
+        `<span class="mono">${p.next_offset}</span>`, `<span class="mono">${p.first_offset}</span>`,
+        p.lag ? `<span class="tag warn">${p.lag}</span>` : `<span class="tag ok">0</span>`,
+      ]), "该组还没有分区位点");
+  } catch {
+    $("group-kv").innerHTML = `<span>状态</span><span>尚未加入</span>`;
+    fillTable($("lag-table"), ["分区", "已提交", "末尾位点", "最早位点", "滞后"], [], "消费组不存在");
+  }
+}
+
+// ---------------------------------------------------------------- 审计 / 指标
+async function loadAudit() {
+  const action = $("a-action").value;
+  const data = await api(`/admin/audit?limit=100${action ? `&action=${action}` : ""}`);
+  fillTable($("audit-table"),
+    ["时间", "操作者", "动作", "对象", "详情"],
+    data.entries.map((e) => [
+      fmtTime(e.ts), `<strong>${esc(e.actor)}</strong>`,
+      `<span class="mono">${esc(e.action)}</span>`, esc(e.target),
+      `<span class="mono" style="font-size:11.5px">${esc(JSON.stringify(e.detail))}</span>`,
+    ]), "没有匹配的审计记录");
+}
+
+async function loadMetrics() {
+  const text = await (await fetch("/metrics")).text();
+  $("metrics-text").textContent = text;
+  const latency = text.split("\n").filter((line) => line.includes("quantile="));
+  const grouped = {};
+  for (const line of latency) {
+    const match = line.match(/^spindle_(\S+?)\{quantile="(\w+)"\}\s+([\d.]+)$/);
+    if (!match) continue;
+    grouped[match[1]] = grouped[match[1]] || {};
+    grouped[match[1]][match[2]] = match[3];
+  }
+  fillTable($("latency-table"), ["指标", "p50", "p95", "p99"],
+    Object.entries(grouped).map(([name, values]) => [
+      `<span class="mono" style="font-size:11.5px">${esc(name)}</span>`,
+      values.p50 || "—", values.p95 || "—", values.p99 || "—",
+    ]), "还没有延迟样本");
+}
+
+// ---------------------------------------------------------------- 启动
+async function checkHealth() {
+  try {
+    await api("/readyz");
+    $("health").innerHTML = `<span class="dot ok"></span><span>就绪</span>`;
+  } catch {
+    $("health").innerHTML = `<span class="dot bad"></span><span>不可用</span>`;
+  }
+}
+
+const loaders = {
+  overview: async () => { await checkHealth(); await loadOverview(); },
+  topics: loadTopics,
+  produce: async () => { await loadTopics(); },
+  consume: async () => { await loadTopics(); },
+  groups: async () => { await loadTopics(); await loadGroups(); },
+  audit: loadAudit,
+  metrics: loadMetrics,
+};
+
+function activate(tab) {
+  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  document.querySelectorAll("section").forEach((s) => s.classList.toggle("active", s.id === `tab-${tab}`));
+  location.hash = tab;
+  checkHealth().catch(() => {});
+  (loaders[tab] || (() => {}))().catch((error) => toast(error.message, true));
+  if (tab === "consume" && !$("record-table").innerHTML.trim()) setTimeout(() => $("pull").click(), 400);
+}
+
+document.querySelectorAll("nav button").forEach((button) => {
+  button.onclick = () => activate(button.dataset.tab);
+});
+$("refresh").onclick = () => activate(location.hash.slice(1) || "overview");
+$("a-action").onchange = loadAudit;
+
+activate(location.hash.slice(1) || "overview");
+setInterval(() => {
+  if ((location.hash.slice(1) || "overview") === "overview") loadOverview().catch(() => {});
+}, 5000);
+</script>
+</body>
+</html>
